@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RSVP Reader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface-2: #242424;
+      --border: #333;
+      --text: #e8e8e8;
+      --text-dim: #888;
+      --accent: #6c63ff;
+      --accent-hover: #7f78ff;
+      --accent-glow: rgba(108, 99, 255, 0.25);
+      --danger: #ff4757;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.3rem;
+    }
+
+    .subtitle {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      margin-bottom: 2rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* --- Input Panel --- */
+    .input-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .input-panel label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+    }
+
+    textarea {
+      width: 100%;
+      height: 140px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      padding: 0.75rem;
+      resize: vertical;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    textarea::placeholder { color: #555; }
+
+    .word-count {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-align: right;
+    }
+
+    /* --- Display --- */
+    .display-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      min-height: 340px;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .word-display {
+      font-size: 8rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      min-height: 10rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      user-select: none;
+      transition: opacity 0.05s;
+      font-variant-numeric: tabular-nums;
+      width: 100%;
+      position: relative;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    }
+
+    .word-display .before-orp {
+      text-align: right;
+      min-width: 45%;
+      display: inline-block;
+    }
+
+    .word-display .orp {
+      color: var(--accent);
+      display: inline-block;
+      text-align: center;
+    }
+
+    .word-display .after-orp {
+      text-align: left;
+      min-width: 45%;
+      display: inline-block;
+    }
+
+    .word-display.idle {
+      color: var(--text-dim);
+      font-size: 1.2rem;
+      font-weight: 400;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    }
+
+    /* --- Progress --- */
+    .progress-bar-track {
+      width: 100%;
+      height: 4px;
+      background: var(--surface-2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.15s linear;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* --- Controls --- */
+    .controls-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .speed-control label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .speed-control input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 6px;
+    }
+
+    .speed-value {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 80px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chunk-control {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .chunk-control label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .chunk-buttons {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .chunk-btn {
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chunk-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .chunk-btn:hover:not(.active) {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 0.6rem;
+      justify-content: center;
+    }
+
+    button {
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1.5rem;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+    }
+
+    .btn-play {
+      background: var(--accent);
+      color: #fff;
+      flex: 1;
+      max-width: 180px;
+    }
+
+    .btn-play:hover { background: var(--accent-hover); }
+    .btn-play:active { transform: scale(0.97); }
+
+    .btn-stop {
+      background: var(--surface-2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    .btn-stop:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .btn-skip {
+      background: var(--surface-2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+      font-size: 0.85rem;
+    }
+
+    .btn-skip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* --- Keyboard hint --- */
+    .hint {
+      text-align: center;
+      font-size: 0.7rem;
+      color: #555;
+      margin-top: 0.5rem;
+    }
+
+    kbd {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.1rem 0.35rem;
+      font-size: 0.7rem;
+      font-family: inherit;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>RSVP Reader</h1>
+  <p class="subtitle">Rapid Serial Visual Presentation</p>
+
+  <div class="container">
+
+    <!-- Text Input -->
+    <div class="input-panel">
+      <label for="text-input">Paste your text</label>
+      <textarea id="text-input" placeholder="Paste or type text here...">The quick brown fox jumps over the lazy dog. Speed reading with RSVP works by displaying one word at a time in a fixed position, eliminating eye movement and allowing your brain to process text faster. Research shows you can read two to three times faster than traditional reading while maintaining comprehension. Start at a comfortable speed and gradually increase as your brain adapts to the technique.</textarea>
+      <div class="word-count" id="word-count">0 words</div>
+    </div>
+
+    <!-- Display -->
+    <div class="display-panel">
+      <div class="word-display idle" id="word-display">Press Play to start</div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-info">
+        <span id="progress-current">0 / 0</span>
+        <span id="progress-time">0:00</span>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-panel">
+      <div class="speed-control">
+        <label for="wpm-slider">Speed</label>
+        <input type="range" id="wpm-slider" min="100" max="1000" step="25" value="300">
+        <span class="speed-value" id="wpm-display">300 WPM</span>
+      </div>
+
+      <div class="chunk-control">
+        <label>Words</label>
+        <div class="chunk-buttons">
+          <button class="chunk-btn active" data-chunk="1">1</button>
+          <button class="chunk-btn" data-chunk="2">2</button>
+          <button class="chunk-btn" data-chunk="3">3</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-skip" id="btn-back" title="Back">&#9664;&#9664;</button>
+        <button class="btn-play" id="btn-play">&#9654; Play</button>
+        <button class="btn-skip" id="btn-forward" title="Forward">&#9654;&#9654;</button>
+        <button class="btn-stop" id="btn-stop">&#9632; Reset</button>
+      </div>
+    </div>
+
+    <div class="hint">
+      <kbd>Space</kbd> play / pause &nbsp;&middot;&nbsp;
+      <kbd>&larr;</kbd> <kbd>&rarr;</kbd> skip &nbsp;&middot;&nbsp;
+      <kbd>&uarr;</kbd> <kbd>&darr;</kbd> speed
+    </div>
+  </div>
+
+<script>
+(() => {
+  // --- Elements ---
+  const textInput    = document.getElementById('text-input');
+  const wordDisplay  = document.getElementById('word-display');
+  const progressFill = document.getElementById('progress-fill');
+  const progressCur  = document.getElementById('progress-current');
+  const progressTime = document.getElementById('progress-time');
+  const wpmSlider    = document.getElementById('wpm-slider');
+  const wpmDisplay   = document.getElementById('wpm-display');
+  const wordCountEl  = document.getElementById('word-count');
+  const btnPlay      = document.getElementById('btn-play');
+  const btnStop      = document.getElementById('btn-stop');
+  const btnBack      = document.getElementById('btn-back');
+  const btnForward   = document.getElementById('btn-forward');
+  const chunkBtns    = document.querySelectorAll('.chunk-btn');
+
+  // --- State ---
+  let words = [];
+  let index = 0;
+  let wpm = 300;
+  let chunkSize = 1;
+  let playing = false;
+  let timer = null;
+  let startTime = null;
+
+  // --- Helpers ---
+  function parseWords() {
+    const raw = textInput.value.trim();
+    words = raw ? raw.split(/\s+/) : [];
+    wordCountEl.textContent = `${words.length} word${words.length !== 1 ? 's' : ''}`;
+  }
+
+  function getInterval() {
+    // ms per chunk
+    return (60 / wpm) * 1000 * chunkSize;
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }
+
+  function estimateRemaining() {
+    const remaining = words.length - index;
+    const sec = (remaining / wpm) * 60;
+    return formatTime(sec);
+  }
+
+  // ORP: highlight the optimal recognition point, centered on screen
+  function getOrpIndex(word) {
+    const len = word.length;
+    if (len <= 1) return 0;
+    if (len <= 5) return 1;
+    if (len <= 9) return 2;
+    if (len <= 13) return 3;
+    return 4;
+  }
+
+  function renderWord(word) {
+    if (chunkSize > 1) {
+      // No ORP for multi-word chunks — just center the text
+      wordDisplay.innerHTML = `<span class="before-orp"></span><span class="orp" style="color:var(--text)">${word}</span><span class="after-orp"></span>`;
+      return;
+    }
+
+    const orpIdx = getOrpIndex(word);
+    const before = word.slice(0, orpIdx);
+    const orp    = word[orpIdx];
+    const after  = word.slice(orpIdx + 1);
+
+    wordDisplay.innerHTML =
+      `<span class="before-orp">${before}</span>` +
+      `<span class="orp">${orp}</span>` +
+      `<span class="after-orp">${after}</span>`;
+  }
+
+  function showWord() {
+    if (index >= words.length) {
+      stop();
+      wordDisplay.classList.add('idle');
+      wordDisplay.textContent = 'Done!';
+      return;
+    }
+    wordDisplay.classList.remove('idle');
+
+    const chunk = words.slice(index, index + chunkSize).join(' ');
+    renderWord(chunk);
+
+    // Adaptive delay: pause at punctuation for natural rhythm
+    let delay = getInterval();
+    if (chunk.length > 8) delay *= 1.2;
+    if (/[.!?]$/.test(chunk)) delay *= 2.5;       // sentence end — strong pause
+    else if (/[;]$/.test(chunk)) delay *= 1.8;     // semicolon — medium pause
+    else if (/[,:\u2014\u2013]$/.test(chunk)) delay *= 1.3; // comma/colon/dash — light pause
+
+    updateProgress();
+
+    if (playing) {
+      timer = setTimeout(() => {
+        index += chunkSize;
+        showWord();
+      }, delay);
+    }
+  }
+
+  function updateProgress() {
+    const total = Math.ceil(words.length / chunkSize);
+    const cur = Math.min(Math.ceil(index / chunkSize) + 1, total);
+    const pct = total > 0 ? (cur / total) * 100 : 0;
+    progressFill.style.width = `${pct}%`;
+    progressCur.textContent = `${cur} / ${total}`;
+    progressTime.textContent = `${estimateRemaining()} left`;
+  }
+
+  // --- Actions ---
+  function play() {
+    parseWords();
+    if (words.length === 0) return;
+    if (index >= words.length) index = 0;
+
+    playing = true;
+    btnPlay.innerHTML = '&#10074;&#10074; Pause';
+    textInput.disabled = true;
+    startTime = startTime || Date.now();
+    showWord();
+  }
+
+  function pause() {
+    playing = false;
+    clearTimeout(timer);
+    btnPlay.innerHTML = '&#9654; Play';
+    textInput.disabled = false;
+  }
+
+  function stop() {
+    pause();
+    index = 0;
+    startTime = null;
+    progressFill.style.width = '0%';
+    progressCur.textContent = `0 / ${Math.ceil(words.length / chunkSize)}`;
+    progressTime.textContent = '0:00';
+    wordDisplay.classList.add('idle');
+    wordDisplay.textContent = 'Press Play to start';
+  }
+
+  function skipForward() {
+    index = Math.min(index + chunkSize * 5, words.length - chunkSize);
+    if (index < 0) index = 0;
+    if (!playing) {
+      wordDisplay.classList.remove('idle');
+      const chunk = words.slice(index, index + chunkSize).join(' ');
+      renderWord(chunk);
+      updateProgress();
+    }
+  }
+
+  function skipBack() {
+    index = Math.max(index - chunkSize * 5, 0);
+    if (!playing) {
+      wordDisplay.classList.remove('idle');
+      const chunk = words.slice(index, index + chunkSize).join(' ');
+      renderWord(chunk);
+      updateProgress();
+    }
+  }
+
+  // --- Events ---
+  btnPlay.addEventListener('click', () => playing ? pause() : play());
+  btnStop.addEventListener('click', stop);
+  btnBack.addEventListener('click', skipBack);
+  btnForward.addEventListener('click', skipForward);
+
+  wpmSlider.addEventListener('input', () => {
+    wpm = parseInt(wpmSlider.value, 10);
+    wpmDisplay.textContent = `${wpm} WPM`;
+  });
+
+  textInput.addEventListener('input', () => {
+    parseWords();
+    if (!playing) {
+      progressCur.textContent = `0 / ${Math.ceil(words.length / chunkSize)}`;
+    }
+  });
+
+  chunkBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      chunkBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      chunkSize = parseInt(btn.dataset.chunk, 10);
+      if (!playing) {
+        progressCur.textContent = `0 / ${Math.ceil(words.length / chunkSize)}`;
+      }
+    });
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    // Don't capture when typing in textarea
+    if (document.activeElement === textInput) return;
+
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        playing ? pause() : play();
+        break;
+      case 'ArrowLeft':
+        e.preventDefault();
+        skipBack();
+        break;
+      case 'ArrowRight':
+        e.preventDefault();
+        skipForward();
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        wpm = Math.min(wpm + 25, 1000);
+        wpmSlider.value = wpm;
+        wpmDisplay.textContent = `${wpm} WPM`;
+        break;
+      case 'ArrowDown':
+        e.preventDefault();
+        wpm = Math.max(wpm - 25, 100);
+        wpmSlider.value = wpm;
+        wpmDisplay.textContent = `${wpm} WPM`;
+        break;
+      case 'Escape':
+        stop();
+        break;
+    }
+  });
+
+  // Init
+  parseWords();
+})();
+</script>
+
+</body>
+</html>
